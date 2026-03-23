@@ -1,0 +1,52 @@
+{
+  "name": "CRON - Relatório Diário CRM",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "days" }] } },
+      "name": "Daily Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "leads_crm",
+        "filters": {}
+      },
+      "name": "Fetch All Leads",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [200, 0],
+      "credentials": { "supabaseApi": { "id": "placeholder", "name": "Supabase - Curso" } }
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst tenants = {};\nitems.forEach(item => {\n   const t = item.json.tenant_id;\n   if (!tenants[t]) tenants[t] = { quentes: 0, totais: 0 };\n   tenants[t].totais++;\n   if (item.json.status_lead === 'Quente') tenants[t].quentes++;\n});\nreturn Object.keys(tenants).map(t => ({ json: { tenant_id: t, report: tenants[t] } }));"
+      },
+      "name": "Aggregate by Tenant",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [400, 0]
+    },
+    {
+      "parameters": {
+        "fromEmail": "admin@crm.com",
+        "toEmail": "suporte@{{ $json.tenant_id }}.com",
+        "subject": "Relatório Diário de Leads",
+        "body": "=Olá,\nSeu tenant ({{$json.tenant_id}}) tem hoje {{$json.report.totais}} leads totais e {{$json.report.quentes}} leads quentes no funil.\nBora fechar negócios!"
+      },
+      "name": "Email Notification",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [600, 0],
+      "credentials": { "smtp": { "id": "placeholder", "name": "SMTP Account" } }
+    }
+  ],
+  "connections": {
+    "Daily Trigger": { "main": [ [ { "node": "Fetch All Leads", "type": "main", "index": 0 } ] ] },
+    "Fetch All Leads": { "main": [ [ { "node": "Aggregate by Tenant", "type": "main", "index": 0 } ] ] },
+    "Aggregate by Tenant": { "main": [ [ { "node": "Email Notification", "type": "main", "index": 0 } ] ] }
+  },
+  "settings": { "executionOrder": "v1" }
+}

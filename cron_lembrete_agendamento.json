@@ -1,0 +1,96 @@
+{
+  "name": "CRON - Lembrete de Agendamento",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "name": "Trigger 30 Minutos",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const start = new Date(Date.now() + 1.5 * 60 * 60 * 1000).toISOString();\nconst end = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();\nreturn [{ json: { start, end } }];"
+      },
+      "name": "Calcula Janela (2h)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [200, 0]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "agendamentos",
+        "filters": {
+          "conditions": [
+            { "keyName": "data_hora", "condition": "gte", "keyValue": "={{ $json.start }}" },
+            { "keyName": "data_hora", "condition": "lte", "keyValue": "={{ $json.end }}" },
+            { "keyName": "lembrete_enviado", "condition": "eq", "keyValue": "false" }
+          ]
+        }
+      },
+      "name": "Buscar Agendamentos",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [400, 0],
+      "credentials": { "supabaseApi": { "id": "placeholder", "name": "Supabase - Curso" } }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://wanderingmacaque-chatwoot.cloudfy.live/api/v1/accounts/{{ $json.tenant_id }}/conversations/{{ $json.id_conversa }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "content", "value": "=Olá {{ $json.nome_cliente || '!' }} Passando para lembrar do seu agendamento de {{ $json.servico || 'corte' }} hoje às {{ new Date($json.data_hora).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'}) }}. Te esperamos aqui na Barão da Navalha! 💈" },
+            { "name": "message_type", "value": "outgoing" }
+          ]
+        }
+      },
+      "name": "Avisar Chatwoot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [600, 0],
+      "credentials": { "httpHeaderAuth": { "id": "placeholder", "name": "Chatwoot API" } }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "agendamentos",
+        "filters": {
+          "conditions": [
+            { "keyName": "id", "condition": "eq", "keyValue": "={{ $json.id }}" }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            { "fieldId": "lembrete_enviado", "fieldValue": "true" }
+          ]
+        }
+      },
+      "name": "Status Enviado",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [800, 0],
+      "credentials": { "supabaseApi": { "id": "placeholder", "name": "Supabase - Curso" } }
+    }
+  ],
+  "connections": {
+    "Trigger 30 Minutos": { "main": [ [ { "node": "Calcula Janela (2h)", "type": "main", "index": 0 } ] ] },
+    "Calcula Janela (2h)": { "main": [ [ { "node": "Buscar Agendamentos", "type": "main", "index": 0 } ] ] },
+    "Buscar Agendamentos": { "main": [ [ { "node": "Avisar Chatwoot", "type": "main", "index": 0 } ] ] },
+    "Avisar Chatwoot": { "main": [ [ { "node": "Status Enviado", "type": "main", "index": 0 } ] ] }
+  },
+  "settings": { "executionOrder": "v1" }
+}

@@ -1,0 +1,79 @@
+{
+  "name": "CRON - Follow-up",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "days" }] } },
+      "name": "Daily Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "leads_crm",
+        "filters": {
+          "conditions": [
+            { "keyName": "status_lead", "condition": "eq", "keyValue": "Quente" }
+          ]
+        }
+      },
+      "name": "Buscar Leads Quentes",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [200, 0],
+      "credentials": { "supabaseApi": { "id": "placeholder", "name": "Supabase - Curso" } }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "time_check",
+              "leftValue": "={{ new Date($json.updated_at).getTime() }}",
+              "rightValue": "={{ new Date().getTime() - 3*24*60*60*1000 }}",
+              "operator": { "type": "number", "operation": "less" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "name": "Inativos há 3 dias",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [400, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://wanderingmacaque-chatwoot.cloudfy.live/api/v1/accounts/{{ $json.tenant_id }}/conversations/ID_FIXO/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "content", "value": "Oi tudo bem? Estávamos conversando há alguns dias! Ainda tem interesse no serviço da barbearia?" },
+            { "name": "message_type", "value": "outgoing" }
+          ]
+        }
+      },
+      "name": "Dispara Mensagem",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [600, -50],
+      "credentials": { "httpHeaderAuth": { "id": "placeholder", "name": "Chatwoot API" } }
+    }
+  ],
+  "connections": {
+    "Daily Trigger": { "main": [ [ { "node": "Buscar Leads Quentes", "type": "main", "index": 0 } ] ] },
+    "Buscar Leads Quentes": { "main": [ [ { "node": "Inativos há 3 dias", "type": "main", "index": 0 } ] ] },
+    "Inativos há 3 dias": { "main": [ [ { "node": "Dispara Mensagem", "type": "main", "index": 0 } ] ] }
+  },
+  "settings": { "executionOrder": "v1" }
+}

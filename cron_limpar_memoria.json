@@ -1,0 +1,26 @@
+{
+  "name": "CRON - Limpar Memória Velha",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "days" }] } },
+      "name": "Daily Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "query": "DELETE FROM n8n_chat_histories WHERE created_at < NOW() - INTERVAL '7 days';"
+      },
+      "name": "Delete Old Memories Postgres",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [200, 0],
+      "credentials": { "postgres": { "id": "placeholder", "name": "Memoria DB" } }
+    }
+  ],
+  "connections": {
+    "Daily Trigger": { "main": [ [ { "node": "Delete Old Memories Postgres", "type": "main", "index": 0 } ] ] }
+  },
+  "settings": { "executionOrder": "v1" }
+}

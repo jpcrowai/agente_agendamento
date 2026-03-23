@@ -1,0 +1,63 @@
+{
+  "name": "Tool - CRM Intent Pipeline",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "trigger_1",
+      "name": "Execute Workflow Trigger",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "leads_crm",
+        "filters": {
+          "conditions": [
+            { "keyName": "tenant_id", "condition": "eq", "keyValue": "={{ $('Execute Workflow Trigger').item.json.tenant_id }}" },
+            { "keyName": "whatsapp", "condition": "eq", "keyValue": "={{ $('Execute Workflow Trigger').item.json.whatsapp }}" }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            { "fieldId": "resumo_conversa", "fieldValue": "={{ $('Execute Workflow Trigger').item.json.resumo_consolidado }}" },
+            { "fieldId": "intencao_detectada", "fieldValue": "={{ $('Execute Workflow Trigger').item.json.intencao_atual }}" },
+            { "fieldId": "status_lead", "fieldValue": "={{ $('Execute Workflow Trigger').item.json.status_lead }}" },
+            { "fieldId": "updated_at", "fieldValue": "={{ $now }}" }
+          ]
+        }
+      },
+      "name": "Update Lead",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [200, 0],
+      "credentials": { "supabaseApi": { "id": "placeholder", "name": "Supabase - Curso" } }
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "tableId": "notifications",
+        "fieldsUi": {
+          "fieldValues": [
+            { "fieldId": "tenant_id", "fieldValue": "={{ $('Execute Workflow Trigger').item.json.tenant_id }}" },
+            { "fieldId": "title", "fieldValue": "={{ 'CRM Atualizado: ' + $('Execute Workflow Trigger').item.json.status_lead }}" },
+            { "fieldId": "message", "fieldValue": "={{ 'O lead ' + $('Execute Workflow Trigger').item.json.whatsapp + ' atualizou sua intenção para: ' + $('Execute Workflow Trigger').item.json.intencao_atual }}" },
+            { "fieldId": "type", "fieldValue": "crm_update" },
+            { "fieldId": "read", "fieldValue": "false" }
+          ]
+        }
+      },
+      "name": "Notify CRMaster",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [400, 0],
+      "credentials": { "supabaseApi": { "id": "placeholder", "name": "Supabase - Curso" } }
+    }
+  ],
+  "connections": {
+    "Execute Workflow Trigger": { "main": [ [ { "node": "Update Lead", "type": "main", "index": 0 } ] ] },
+    "Update Lead": { "main": [ [ { "node": "Notify CRMaster", "type": "main", "index": 0 } ] ] }
+  },
+  "settings": { "executionOrder": "v1" }
+}
